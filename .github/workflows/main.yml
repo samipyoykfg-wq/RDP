@@ -1,0 +1,49 @@
+name: Ubuntu RDP (Cloudflare Fixed)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rdp:
+    runs-on: ubuntu-20.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Install Desktop + RDP
+        run: |
+          sudo apt update -y
+          sudo apt install -y xfce4 xfce4-goodies xrdp curl
+
+          # ضبط واجهة XFCE
+          echo xfce4-session > ~/.xsession
+
+          # تشغيل RDP
+          sudo systemctl enable xrdp
+          sudo systemctl restart xrdp
+
+          # كلمة المرور
+          echo "runner:123456" | sudo chpasswd
+
+      - name: Install Cloudflared
+        run: |
+          curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o cloudflared
+          chmod +x cloudflared
+
+      - name: Start Tunnel + Get Link
+        run: |
+          echo "=============================="
+          echo "🚀 STARTING RDP"
+          echo "=============================="
+
+          # تشغيل tunnel في الخلفية
+          nohup ./cloudflared tunnel --url tcp://localhost:3389 > cf.log 2>&1 &
+
+          # انتظار الرابط
+          sleep 10
+
+          echo "========== RDP LINK =========="
+          cat cf.log | grep -o 'tcp://.*'
+          echo "=============================="
+
+      - name: Keep Alive
+        run: sleep 21600
